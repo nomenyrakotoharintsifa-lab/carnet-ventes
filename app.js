@@ -13,6 +13,7 @@ const slug=s=>String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').re
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const cap=s=>s?s.charAt(0).toUpperCase()+s.slice(1):s;
 const KEY='carnet-ventes-v1';
+const setHint=t=>{$('txt').placeholder=t};
 
 /* ---------- données (gardées dans le téléphone) ---------- */
 let S={sales:[],products:{},cats:{},main:'XOF',rates:{},lang:'fr-FR',lastBackup:0};
@@ -78,12 +79,16 @@ function analyse(textIn){
     const lg=r.lang&&LANGNAME[r.lang]?'Langue détectée : '+LANGNAME[r.lang]+'. ':'';
     $('st').textContent=lg+(miss.length?'Il manque '+miss.join(' et ')+' : complète ci-dessous.':'Vérifie puis enregistre.');
   }
-  renderDraft();$('draft').scrollIntoView({behavior:'smooth',block:'start'});
+  if($('p-vendre').hidden)show('vendre');
+  renderDraft();$('sheet').scrollTop=0;
 }
 // note d'une transcription : plus elle contient de produits, prix et paiement, mieux c'est
 function scoreText(t){const r=Parse.parse(t,Object.values(S.products));return r.items.reduce((s,i)=>s+1+(i.price?2:0)+(i.known?1:0),0)+(r.pay?1.5:0)+(r.cur?.5:0)}
 $('go').onclick=()=>analyse();
-$('manual').onclick=()=>{draft={id:uid(),items:[{name:'',category:'',qty:1,price:0}],pay:'',cur:S.main,note:''};renderDraft()};
+$('txt').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();analyse()}};
+const grow=()=>{const t=$('txt');t.style.height='auto';t.style.height=Math.min(t.scrollHeight,140)+'px'};
+$('txt').addEventListener('input',grow);
+$('manual').onclick=()=>{$('st').textContent='';draft={id:uid(),items:[{name:'',category:'',qty:1,price:0}],pay:'',cur:S.main,note:''};renderDraft()};
 
 function curChips(sel){
   const common=[...new Set([S.main,'XOF','EUR',sel])].filter(Boolean);
@@ -91,7 +96,7 @@ function curChips(sel){
     `<select class="fld" data-cursel style="width:auto;min-height:40px"><option value="">Autre…</option>${CURS.filter(c=>!common.includes(c[0])).map(c=>`<option value="${c[0]}">${esc(c[1])}</option>`).join('')}</select>`;
 }
 function renderDraft(){
-  const el=$('draft');if(!draft){el.innerHTML='';return}
+  const el=$('draft');$('sheet').hidden=!draft&&!$('st').textContent;if(!draft){el.innerHTML='';return}
   const catOpts=[...new Set([...Object.values(S.cats).map(c=>c.name),'Sacs','Vêtements','Bijoux','Maison','Épicerie','Accessoires',...draft.items.map(i=>i.category).filter(Boolean)])];
   const tot=draft.items.reduce((s,i)=>s+i.qty*i.price,0);
   const conv=draft.cur!==S.main&&rate(draft.cur)?` <span class="note">≈ ${esc(money(tot*rate(draft.cur),S.main))}</span>`:'';
@@ -139,12 +144,12 @@ function saveSale(){
   save();
   if(navigator.vibrate)navigator.vibrate(60);
   toast((draft.edit?'Vente modifiée : ':'Vente enregistrée : ')+money(sale.total,sale.cur));
-  draft=null;$('txt').value='';$('st').textContent='';renderDraft();render();
+  draft=null;$('txt').value='';grow();$('st').textContent='';renderDraft();render();
 }
 function editSale(id){
   const s=S.sales.find(x=>x.id===id);if(!s)return;
   draft={id:s.id,ts:s.ts,edit:true,items:s.items.map(i=>({...i})),pay:s.pay,cur:s.cur||S.main,note:s.note};
-  show('vendre');renderDraft();$('draft').scrollIntoView({behavior:'smooth'});
+  show('vendre');$('st').textContent='';renderDraft();
 }
 function delSale(id){S.sales=S.sales.filter(s=>s.id!==id);save();render();toast('Vente supprimée')}
 
@@ -185,8 +190,15 @@ const PER=[['today',"Aujourd'hui"],['yday','Hier'],['week','Semaine'],['month','
 function render(){
   const all=sorted(),tk=dayKey(new Date()),td=all.filter(s=>s.day===tk);
   const byPT={};td.forEach(s=>{const v=toMain(s.total,s.cur);if(v!=null)byPT[s.pay]=(byPT[s.pay]||0)+v});
-  $('todayList').innerHTML=td.length?`<div class="kpis">${totalKpi('Total du jour · '+td.length+' vente'+(td.length>1?'s':''),td)}</div>
-   <p class="note">${Object.entries(byPT).map(([k,v])=>esc(payOf(k).l)+' '+esc(money(v))).join(' · ')}</p>`+td.map(s=>saleRow(s)).join(''):'<p class="empty">Pas encore de vente aujourd’hui.</p>';
+  const mo=all.filter(s=>{const d=new Date(s.ts),n=new Date();return d.getMonth()===n.getMonth()&&d.getFullYear()===n.getFullYear()});
+  const tm=sumUp(mo.map(s=>({v:s.total,cur:s.cur})));
+  const groups=[];all.slice(0,300).forEach(s=>{const g=groups[groups.length-1];if(g&&g.day===s.day)g.list.push(s);else groups.push({day:s.day,list:[s]})});
+  const yk=(()=>{const y=new Date();y.setDate(y.getDate()-1);return dayKey(y)})();
+  const dayName=k=>k===tk?"Aujourd'hui":k===yk?'Hier':new Date(k+'T12:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
+  $('todayList').innerHTML=`<div class="kpis">${totalKpi('Aujourd’hui · '+td.length+' vente'+(td.length>1?'s':''),td)}
+   <div class="kpi"><span>Ce mois</span><b>${esc(tm.missing.length?mo.length+' ventes':money(tm.conv))}</b></div><div class="kpi"><span>Ventes au total</span><b>${all.length}</b></div></div>
+   ${td.length?`<div class="chips left">${Object.entries(byPT).map(([k,v])=>`<span class="tag" style="background:${payOf(k).c};font-size:13px;padding:4px 10px">${esc(payOf(k).l)} ${esc(money(v))}</span>`).join('')}</div>`:''}`+
+   (groups.length?groups.map(g=>{const t=sumUp(g.list.map(s=>({v:s.total,cur:s.cur})));return `<div class="day"><span>${esc(cap(dayName(g.day)))}</span><span>${esc(t.missing.length?'':money(t.conv))}</span></div>`+g.list.map(s=>saleRow(s)).join('')}).join(''):'<p class="empty">Aucune vente encore. Dis ou écris ta première vente en bas, par exemple « 2 sacs raphia à 5000, payé en Wave ».</p>');
   bindRows($('todayList'));
   if(!$('p-ventes').hidden){
     $('per').innerHTML=PER.map(([k,l])=>`<button data-p="${k}" aria-pressed="${period===k}">${l}</button>`).join('');
@@ -234,9 +246,9 @@ function renderSettings(){
 $('langSel').onchange=()=>{S.lang=$('langSel').value;save();renderLangs()};
 $('cur').onchange=()=>{S.main=$('cur').value;save();render();renderSettings()};
 function renderLangs(){
-  $('langs').innerHTML=LANGS.map(l=>`<button data-l="${l[0]}" aria-pressed="${S.lang===l[0]}" aria-label="${esc(l[1])}">${l[2]}</button>`).join('');
-  $('langs').querySelectorAll('button').forEach(b=>b.onclick=()=>{S.lang=b.dataset.l;save();renderLangs();toast('Dictée en '+LANGS.find(l=>l[0]===S.lang)[1])});
+  const l=LANGS.find(x=>x[0]===S.lang)||LANGS[0];$('langBtn').textContent=l[2];$('langBtn').setAttribute('aria-label','Langue parlée : '+l[1]);
 }
+$('langBtn').onclick=()=>{const i=LANGS.findIndex(x=>x[0]===S.lang);S.lang=LANGS[(i+1)%LANGS.length][0];save();renderLangs();toast('Dictée en '+LANGS.find(l=>l[0]===S.lang)[1])};
 $('addCat').onclick=()=>{const n=$('newCat').value.trim();if(!n)return;S.cats[slug(n)]={name:cap(n)};save();$('newCat').value='';renderProducts()};
 $('newCat').onkeydown=e=>{if(e.key==='Enter')$('addCat').click()};
 $('addProd').onclick=()=>{const n=cap($('newProd').value.trim());if(!n)return;const c=Parse.guessCategory(n);if(!S.cats[slug(c)])S.cats[slug(c)]={name:c};S.products[slug(n)]={name:n,category:c,price:+$('newPrice').value||0,cur:S.main};save();$('newProd').value='';$('newPrice').value='';renderProducts();toast(n+' ajouté dans '+c)};
@@ -284,8 +296,8 @@ $('restore').onchange=async()=>{
 /* ---------- micro ---------- */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 let rec=null,listening=false,base='',best='',stream=null,trackOK=null;
-const HINT='Appuie et parle : « 2 sacs raphia à 5000, payé en Wave »';
-if(!SR){$('hint').textContent='Dictée non disponible ici : appuie dans la case et utilise le micro du clavier.'}
+const HINT='Dis ou écris une vente…';
+if(!SR){setHint('Écris la vente (ou micro du clavier)…')}
 // micro avec réduction du bruit de fond (si le téléphone le permet)
 async function cleanTrack(){
   if(trackOK===false||!navigator.mediaDevices?.getUserMedia)return null;
@@ -298,7 +310,7 @@ $('mic').onclick=async()=>{
   if(listening){rec&&rec.stop();return}
   rec=new SR();rec.lang=S.lang;rec.interimResults=true;rec.continuous=false;rec.maxAlternatives=4;
   base=$('txt').value.trim()?$('txt').value.trim()+' ':'';best='';
-  rec.onstart=()=>{listening=true;$('mic').classList.add('on');$('hint').textContent='J’écoute… parle puis attends, ou appuie pour finir';if(navigator.vibrate)navigator.vibrate(30)};
+  rec.onstart=()=>{listening=true;$('mic').classList.add('on');setHint('J’écoute…');if(navigator.vibrate)navigator.vibrate(30)};
   rec.onresult=e=>{
     let interim='';const finals=[];
     for(const r of e.results){if(r.isFinal)finals.push(r);else interim+=r[0].transcript}
@@ -311,7 +323,7 @@ $('mic').onclick=async()=>{
     $('txt').value=base+(best+' '+interim).trim();
   };
   rec.onerror=e=>{const m={'not-allowed':'Autorise le micro pour cette appli (paramètres de Chrome).','no-speech':'Je n’ai rien entendu, réessaie.','network':'Pas de réseau pour la dictée : utilise le micro du clavier.','audio-capture':'Micro occupé ou introuvable.','language-not-supported':'Cette langue n’est pas disponible pour la dictée sur ce téléphone : choisis FR ou utilise le micro du clavier.'}[e.error];if(m)toast(m);if(e.error==='audio-capture')trackOK=false};
-  rec.onend=()=>{listening=false;stopStream();$('mic').classList.remove('on');$('hint').textContent=HINT;if(best.trim())analyse()};
+  rec.onend=()=>{listening=false;stopStream();$('mic').classList.remove('on');setHint(HINT);if(best.trim())analyse()};
   const track=await cleanTrack();
   try{if(track){rec.start(track);trackOK=true}else rec.start()}
   catch(e){stopStream();trackOK=false;try{rec.start()}catch(e2){toast('Micro indisponible')}}

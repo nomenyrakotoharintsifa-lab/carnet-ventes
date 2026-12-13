@@ -24,17 +24,23 @@ h1{font-size:26px;line-height:1.05;margin:0;font-weight:800;flex:1}
 nav{display:flex;gap:4px;max-width:900px;margin:auto;padding:10px 12px 0;position:sticky;top:0;background:var(--bg);z-index:5}
 nav button{flex:1;min-height:48px;border:0;border-radius:12px 12px 0 0;background:var(--card);font-weight:700;color:var(--soft);font-size:15px}
 nav button[aria-selected=true]{background:var(--indigo);color:#fff}
-main{max-width:900px;margin:auto;padding:0 14px 60px}
+main{max-width:900px;margin:auto;padding:0 14px 130px}
 section{border-top:4px solid var(--indigo);padding-top:16px}
 section[hidden]{display:none}
-.mic-zone{display:grid;justify-items:center;gap:10px;padding:6px 0 14px}
-#mic{width:150px;height:150px;border-radius:50%;border:0;background:var(--hib);color:#fff;display:grid;place-items:center;box-shadow:0 0 0 10px rgba(224,56,106,.18)}
-#mic svg{width:64px;height:64px}
-#mic.on{background:var(--ok);animation:pulse 1.2s infinite}
-@keyframes pulse{50%{box-shadow:0 0 0 24px rgba(27,138,90,.15)}}
+.bar-in{position:fixed;left:0;right:0;bottom:0;z-index:8;background:var(--bg);border-top:1px solid var(--line);padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
+.composer{max-width:900px;margin:auto;display:flex;align-items:flex-end;gap:6px;background:var(--card);border-radius:26px;padding:5px}
+.composer textarea{flex:1;min-height:44px;max-height:140px;padding:10px 6px;border:0;background:transparent;font-size:17px;resize:none;line-height:1.4;outline:none}
+.cbtn{width:44px;height:44px;flex:none;border-radius:50%;border:0;display:grid;place-items:center;background:transparent;color:var(--soft)}
+.cbtn svg{width:24px;height:24px}
+#langBtn{font-size:13px;font-weight:800;color:var(--indigo);background:var(--bg)}
+#mic{color:var(--indigo)}
+#mic.on{background:var(--hib);color:#fff;animation:pulse 1.2s infinite}
+#go{background:var(--indigo);color:#fff}
+@keyframes pulse{50%{box-shadow:0 0 0 10px rgba(224,56,106,.18)}}
 @media(prefers-reduced-motion:reduce){#mic.on{animation:none}}
-.hint{color:var(--soft);font-size:15px;text-align:center;max-width:46ch}
-textarea{width:100%;min-height:84px;padding:12px;border:2px solid var(--line);border-radius:12px;background:var(--bg);font-size:17px;resize:vertical}
+.sheet{max-width:900px;margin:0 auto 8px;max-height:62vh;overflow:auto;background:var(--bg);border-radius:18px;box-shadow:0 -6px 30px rgba(21,23,51,.18);padding:4px 12px 10px}
+.sheet[hidden]{display:none}
+.day{font-size:14px;font-weight:800;color:var(--indigo);margin:18px 0 0;padding-bottom:4px;border-bottom:2px solid var(--line);display:flex;justify-content:space-between}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .btn{min-height:50px;padding:0 18px;border-radius:12px;border:2px solid var(--indigo);background:var(--indigo);color:#fff;font-weight:700}
 .btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
@@ -77,7 +83,7 @@ h2{font-size:21px;margin:22px 0 8px}
 .prod{display:grid;grid-template-columns:minmax(0,1fr) 84px 78px 42px;gap:6px;align-items:center;margin:6px 0}
 .prod input,.prod select{min-height:42px;padding:4px 8px;border:2px solid var(--line);border-radius:8px;background:var(--bg);width:100%;font-size:16px}
 .empty{color:var(--soft);font-style:italic}
-.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;font-weight:700;display:none;z-index:9;max-width:90vw;text-align:center}
+.toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;font-weight:700;display:none;z-index:9;max-width:90vw;text-align:center}
 .note{font-size:13px;color:var(--soft)}
 .box{background:var(--card);border-radius:14px;padding:14px;margin:10px 0}
 .box h3{margin:0 0 6px;font-size:17px}
@@ -113,23 +119,13 @@ h2{font-size:21px;margin:22px 0 8px}
 </div>
 <header><div class="hin"><h1>Carnet de ventes</h1><div class="today" id="today"></div></div></header>
 <nav role="tablist">
-<button role="tab" id="t-vendre" aria-selected="true">Vendre</button>
+<button role="tab" id="t-vendre" aria-selected="true">Tableau de bord</button>
 <button role="tab" id="t-ventes" aria-selected="false">Mes ventes</button>
 <button role="tab" id="t-produits" aria-selected="false">Produits</button>
 </nav>
 <main>
 <section id="p-vendre">
 <button class="btn save" id="install">Installer l'appli sur le téléphone</button>
-<div class="mic-zone">
-<button id="mic" aria-label="Dicter une vente"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v7a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V22h2v-3.1A7 7 0 0 0 19 12h-2z"/></svg></button>
-<div class="hint" id="hint">Appuie et parle : « 2 sacs raphia à 5000, payé en Wave »</div>
-<div class="chips" id="langs" role="group" aria-label="Langue parlée"></div>
-</div>
-<textarea id="txt" placeholder="Ou écris la vente ici… ex : 1 nappe brodée 15 000 et 3 porte-clés à 1000, en espèces"></textarea>
-<div class="row" style="margin-top:8px"><button class="btn big" id="go">Analyser</button><button class="btn ghost" id="manual">À la main</button></div>
-<div class="status" id="st"></div>
-<div id="draft"></div>
-<h2>Aujourd'hui</h2>
 <div id="todayList"></div>
 </section>
 
@@ -159,6 +155,15 @@ h2{font-size:21px;margin:22px 0 8px}
 <p class="note" id="lastBk"></p></div>
 </section>
 </main>
+<div class="bar-in">
+<div class="sheet" id="sheet" hidden><div class="status" id="st"></div><div id="draft"></div></div>
+<div class="composer">
+<button class="cbtn" id="manual" aria-label="Ajouter une vente à la main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+<textarea id="txt" rows="1" placeholder="Dis ou écris une vente…" aria-label="Vente à dicter ou écrire"></textarea>
+<button class="cbtn" id="langBtn" aria-label="Langue parlée">FR</button>
+<button class="cbtn" id="mic" aria-label="Dicter une vente"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v7a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V22h2v-3.1A7 7 0 0 0 19 12h-2z"/></svg></button>
+<button class="cbtn" id="go" aria-label="Analyser la vente"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+</div></div>
 <div class="toast" id="toast"></div>
 <script src="parse.js"></script>
 <script src="app.js"></script>
