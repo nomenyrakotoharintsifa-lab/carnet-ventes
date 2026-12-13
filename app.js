@@ -1,4 +1,6 @@
 {
+// Anti-piège : sur le vrai site, l'appli refuse de s'afficher cachée dans la page d'un autre site.
+if(/\.github\.io$/.test(location.hostname)&&window.top!==window.self){document.documentElement.innerHTML='';throw new Error('framed')}
 const PAYS=[{k:'cash',l:'Espèces',c:'#1b8a5a'},{k:'wave',l:'Wave',c:'#1da1e2'},{k:'om',l:'Orange Money',c:'#ff7900'},{k:'carte',l:'Carte',c:'#6c74ff'}];
 const CURS=[['XOF','F CFA'],['EUR','Euro €'],['USD','Dollar $'],['GBP','Livre £'],['MGA','Ariary'],['MAD','Dirham'],['GNF','Franc guinéen'],['CAD','Dollar canadien'],['CHF','Franc suisse']];
 const LANGS=[['fr-FR','Français','FR'],['wo-SN','Wolof','WO'],['en-US','English','EN'],['mg-MG','Malagasy','MG']];
@@ -16,12 +18,43 @@ const KEY='carnet-ventes-v1';
 const setHint=t=>{$('txt').placeholder=t};
 
 /* ---------- données (gardées dans le téléphone) ---------- */
+/* Sécurité : toute donnée lue (mémoire du téléphone ou fichier de sauvegarde) est
+   reconstruite champ par champ. Rien d'inconnu n'est gardé : pas de code, pas de
+   clés bizarres, des textes courts, des nombres bornés, des devises et paiements connus. */
+const CURSET=new Set(CURS.map(c=>c[0])),PAYSET=new Set(PAYS.map(p=>p.k)),LANGSET=new Set(LANGS.map(l=>l[0]));
+const MAXSALES=50000,MAXITEMS=60,MAXPRODS=3000;
+const str=(v,n=80)=>(typeof v==='string'||typeof v==='number')?String(v).replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g,' ').replace(/\s+/g,' ').trim().slice(0,n):'';
+const num=(v,max=1e13)=>{v=+v;return Number.isFinite(v)&&v>=0?Math.min(v,max):0};
+const isObj=o=>o!==null&&typeof o==='object'&&!Array.isArray(o);
+function clean(o){
+  if(!isObj(o))throw new Error('format');
+  const main=CURSET.has(o.main)?o.main:({'€':'EUR','FCFA':'XOF','Ar':'MGA'}[o.cur]||'XOF');
+  const out={sales:[],products:{},cats:{},main,rates:{},lang:LANGSET.has(o.lang)?o.lang:'fr-FR',lastBackup:num(o.lastBackup,4e12)};
+  const ids=new Set(),minTs=946684800000,maxTs=Date.now()+864e5*366;
+  for(const s of (Array.isArray(o.sales)?o.sales.slice(-MAXSALES):[])){
+    if(!isObj(s)||!Array.isArray(s.items))continue;
+    const ts=+s.ts;if(!Number.isFinite(ts)||ts<minTs||ts>maxTs)continue;
+    let id=typeof s.id==='string'&&/^[a-z0-9]{1,24}$/i.test(s.id)?s.id:uid();if(ids.has(id))id=uid();ids.add(id);
+    const cur=CURSET.has(s.cur)?s.cur:main;
+    const items=s.items.slice(0,MAXITEMS).filter(isObj).map(i=>({name:str(i.name),category:str(i.category,40)||'Divers',qty:num(i.qty,1e6)||1,price:num(i.price,1e12)})).filter(i=>i.name);
+    if(!items.length)continue;
+    out.sales.push({id,ts,day:dayKey(new Date(ts)),items,pay:PAYSET.has(s.pay)?s.pay:'cash',cur,total:items.reduce((t,i)=>t+i.qty*i.price,0),note:str(s.note,400)});
+  }
+  if(isObj(o.products))for(const p of Object.values(o.products).slice(0,MAXPRODS)){
+    if(!isObj(p))continue;const name=str(p.name);if(!name)continue;
+    out.products[slug(name)]={name,category:str(p.category,40)||'Divers',price:num(p.price,1e12),cur:CURSET.has(p.cur)?p.cur:main};
+  }
+  if(isObj(o.cats))for(const c of Object.values(o.cats).slice(0,500)){
+    const name=isObj(c)?str(c.name,40):'';if(name)out.cats[slug(name)]={name};
+  }
+  if(isObj(o.rates))for(const [k,v] of Object.entries(o.rates).slice(0,200)){
+    const m=/^([A-Z]{3})>([A-Z]{3})$/.exec(k),r=num(v,1e9);
+    if(m&&CURSET.has(m[1])&&CURSET.has(m[2])&&r>0)out.rates[k]=r;
+  }
+  return out;
+}
 let S={sales:[],products:{},cats:{},main:'XOF',rates:{},lang:'fr-FR',lastBackup:0};
-try{const o=JSON.parse(localStorage.getItem(KEY)||'null');if(o)S=Object.assign(S,o)}catch(e){}
-// anciennes versions : "cur" en symbole
-if(S.cur){S.main={'€':'EUR','FCFA':'XOF','Ar':'MGA'}[S.cur]||'XOF';delete S.cur}
-for(const s of S.sales)if(!s.cur)s.cur=S.main;
-for(const p of Object.values(S.products))if(!p.cur)p.cur=S.main;
+try{const o=JSON.parse(localStorage.getItem(KEY)||'null');if(o)S=clean(o)}catch(e){}
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Mémoire du téléphone pleine !')}};
 save();
@@ -280,7 +313,7 @@ async function shareFile(name,type,data,title){
   const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);return true;
 }
 function csv(){
-  const q=v=>'"'+String(v).replace(/"/g,'""')+'"',n=v=>String(Math.round(v*100)/100).replace('.',',');
+  const q=v=>{v=String(v);if(/^[=+\-@\t\r]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'},n=v=>String(Math.round(v*100)/100).replace('.',',');
   const L=[['Date','Heure','Produit','Catégorie','Quantité','Prix unitaire','Total','Devise','Total en '+S.main,'Paiement'].map(q).join(';')];
   sorted().filter(inPeriod).reverse().forEach(s=>{const d=new Date(s.ts);s.items.forEach(i=>{const m=toMain(i.qty*i.price,s.cur);L.push([s.day,pad(d.getHours())+':'+pad(d.getMinutes()),i.name,i.category,i.qty,n(i.price),n(i.qty*i.price),s.cur,m==null?'':n(m),payOf(s.pay).l].map(q).join(';'))})});
   return '﻿'+L.join('\n');
@@ -302,12 +335,13 @@ $('backup').onclick=async()=>{
 $('restoreBtn').onclick=()=>$('restore').click();
 $('restore').onchange=async()=>{
   const f=$('restore').files[0];if(!f)return;
-  try{const o=JSON.parse(await f.text());if(!Array.isArray(o.sales))throw 0;
-    const oldMain=o.main||({'€':'EUR','FCFA':'XOF','Ar':'MGA'}[o.cur])||S.main;
+  if(f.size>20e6){toast('Fichier trop gros pour être une sauvegarde');$('restore').value='';return}
+  try{const raw=JSON.parse(await f.text());if(!isObj(raw)||!Array.isArray(raw.sales))throw 0;
+    const o=clean(raw);
     const ids=new Set(S.sales.map(s=>s.id));let n=0;
-    for(const s of o.sales)if(!ids.has(s.id)){S.sales.push({...s,cur:s.cur||oldMain});n++}
-    for(const [k,p] of Object.entries(o.products||{}))if(!S.products[k])S.products[k]={...p,cur:p.cur||oldMain};
-    S.cats=Object.assign({},o.cats,S.cats);Object.assign(S.rates,o.rates||{});
+    for(const s of o.sales)if(!ids.has(s.id)&&S.sales.length<MAXSALES){S.sales.push(s);n++}
+    for(const [k,p] of Object.entries(o.products))if(!S.products[k])S.products[k]=p;
+    S.cats=Object.assign({},o.cats,S.cats);Object.assign(S.rates,o.rates);
     save();render();renderProducts();toast(n+' ventes récupérées');
   }catch(e){toast('Ce fichier n’est pas une sauvegarde valable')}
   $('restore').value='';
