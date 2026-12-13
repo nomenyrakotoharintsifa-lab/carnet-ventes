@@ -1,10 +1,10 @@
 {
-const PAYS=[{k:'cash',l:'Espèces',c:'#1b8a5a'},{k:'wave',l:'Wave',c:'#1da1e2'},{k:'om',l:'Orange Money',c:'#ff7900'},{k:'carte',l:'Carte',c:'#232a78'}];
+const PAYS=[{k:'cash',l:'Espèces',c:'#1b8a5a'},{k:'wave',l:'Wave',c:'#1da1e2'},{k:'om',l:'Orange Money',c:'#ff7900'},{k:'carte',l:'Carte',c:'#6c74ff'}];
 const CURS=[['XOF','F CFA'],['EUR','Euro €'],['USD','Dollar $'],['GBP','Livre £'],['MGA','Ariary'],['MAD','Dirham'],['GNF','Franc guinéen'],['CAD','Dollar canadien'],['CHF','Franc suisse']];
 const LANGS=[['fr-FR','Français','FR'],['wo-SN','Wolof','WO'],['en-US','English','EN'],['mg-MG','Malagasy','MG']];
 const LANGNAME={fr:'français',en:'anglais',wo:'wolof'};
 const XOF_PER_EUR=655.957; // parité fixe officielle
-const CATCOL=['#e0386a','#f2b134','#232a78','#1b8a5a','#8a3ffc','#ff7900','#1da1e2','#a0522d'];
+const CATCOL=['#ff4f86','#f6b93b','#6c74ff','#22c58b','#8a3ffc','#ff7900','#1da1e2','#a0522d'];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -85,6 +85,7 @@ function analyse(textIn){
 // note d'une transcription : plus elle contient de produits, prix et paiement, mieux c'est
 function scoreText(t){const r=Parse.parse(t,Object.values(S.products));return r.items.reduce((s,i)=>s+1+(i.price?2:0)+(i.known?1:0),0)+(r.pay?1.5:0)+(r.cur?.5:0)}
 $('go').onclick=()=>analyse();
+$('scrim').onclick=()=>{draft=null;$('st').textContent='';renderDraft()};
 $('txt').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();analyse()}};
 const grow=()=>{const t=$('txt');t.style.height='auto';t.style.height=Math.min(t.scrollHeight,140)+'px'};
 $('txt').addEventListener('input',grow);
@@ -96,7 +97,7 @@ function curChips(sel){
     `<select class="fld" data-cursel style="width:auto;min-height:40px"><option value="">Autre…</option>${CURS.filter(c=>!common.includes(c[0])).map(c=>`<option value="${c[0]}">${esc(c[1])}</option>`).join('')}</select>`;
 }
 function renderDraft(){
-  const el=$('draft');$('sheet').hidden=!draft&&!$('st').textContent;if(!draft){el.innerHTML='';return}
+  const el=$('draft');$('sheet').hidden=!draft&&!$('st').textContent;$('scrim').classList.toggle('on',!$('sheet').hidden);if(!draft){el.innerHTML='';return}
   const catOpts=[...new Set([...Object.values(S.cats).map(c=>c.name),'Sacs','Vêtements','Bijoux','Maison','Épicerie','Accessoires',...draft.items.map(i=>i.category).filter(Boolean)])];
   const tot=draft.items.reduce((s,i)=>s+i.qty*i.price,0);
   const conv=draft.cur!==S.main&&rate(draft.cur)?` <span class="note">≈ ${esc(money(tot*rate(draft.cur),S.main))}</span>`:'';
@@ -224,10 +225,10 @@ function renderGroups(ss){
     if(sortBy==='cat')return[L.i.category||'Divers',L.i.category||'Divers',catColor(L.i.category||'Divers')];
     if(sortBy==='pay'){const p=payOf(L.s.pay);return[p.k,p.l,p.c]}
     if(sortBy==='prod')return[L.i.name,L.i.name,catColor(L.i.category||'Divers')];
-    if(sortBy==='cur')return[L.s.cur,curLabel(L.s.cur),'#232a78'];
+    if(sortBy==='cur')return[L.s.cur,curLabel(L.s.cur),'#6c74ff'];
     const u=L.unitMain;if(u==null)return['?','Prix sans taux de change','#888'];
     const rx=rate('XOF'),x=rx?u/rx:u,unit=rx?'F CFA':curLabel(S.main);
-    const bi=BANDS.findIndex(b=>x>=b[0]&&x<b[1]);return['b'+bi,BANDS[bi][2]+' '+unit+' l’unité','#f2b134'];
+    const bi=BANDS.findIndex(b=>x>=b[0]&&x<b[1]);return['b'+bi,BANDS[bi][2]+' '+unit+' l’unité',['#22c58b','#f6b93b','#ff8a3d','#ff4f86'][bi]];
   };
   const G={};lines.forEach(L=>{const [k,l,c]=keyOf(L);(G[k]=G[k]||{k,l,c,lines:[],n:0}).lines.push(L);G[k].n+=L.i.qty});
   let groups=Object.values(G).map(g=>({...g,t:sumUp(g.lines.map(L=>({v:L.v,cur:L.s.cur})))}));
@@ -353,6 +354,66 @@ let installEvt=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;$('install').style.display='block'});
 $('install').onclick=async()=>{if(!installEvt)return;installEvt.prompt();await installEvt.userChoice.catch(()=>{});installEvt=null;$('install').style.display='none'};
 addEventListener('appinstalled',()=>{$('install').style.display='none';toast('Appli installée !')});
+/* ---------- effets : fond shader, cartes 3D qui s'inclinent ---------- */
+{
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const cv=$('fx'),gl=cv.getContext('webgl',{antialias:false,alpha:false,powerPreference:'low-power'});
+  if(gl){
+    const vs='attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
+    const fs=`precision mediump float;uniform vec2 r;uniform float t;uniform vec2 m;
+    float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+    float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+    float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<4;i++){v+=a*n(p);p=p*2.03+vec2(1.7,9.2);a*=.5;}return v;}
+    void main(){vec2 uv=gl_FragCoord.xy/r;vec2 p=uv*vec2(r.x/r.y,1.)*1.6;float tt=t*.05;
+      vec2 q=vec2(fbm(p+tt),fbm(p+vec2(5.2,1.3)-tt));
+      vec2 w=vec2(fbm(p+3.*q+vec2(1.7,9.2)+tt*1.3),fbm(p+3.*q+vec2(8.3,2.8)-tt));
+      float f=fbm(p+2.5*w+m*.3);
+      vec3 night=vec3(.043,.05,.165),ind=vec3(.2,.23,.75),hib=vec3(.85,.2,.45),saf=vec3(.95,.65,.2);
+      vec3 c=mix(night,ind,smoothstep(.25,.75,f));
+      c=mix(c,hib,smoothstep(.55,.95,length(q))*.75);
+      c=mix(c,saf,smoothstep(.72,1.05,w.y)*.45);
+      c*=.55+.45*smoothstep(1.2,.1,length(uv-vec2(.5,.35)));
+      c=mix(night,c,.85);
+      gl_FragColor=vec4(c,1.);}`;
+    const sh=(type,src)=>{const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);return s};
+    const pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,vs));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,fs));gl.linkProgram(pr);
+    if(gl.getProgramParameter(pr,gl.LINK_STATUS)){
+      gl.useProgram(pr);const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+      const loc=gl.getAttribLocation(pr,'p');gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
+      const uR=gl.getUniformLocation(pr,'r'),uT=gl.getUniformLocation(pr,'t'),uM=gl.getUniformLocation(pr,'m');
+      let mx=0,my=0,tx=0,ty=0,last=0;const t0=performance.now();
+      const size=()=>{const k=.35;cv.width=Math.max(64,innerWidth*k|0);cv.height=Math.max(64,innerHeight*k|0);gl.viewport(0,0,cv.width,cv.height)};
+      size();addEventListener('resize',size);
+      addEventListener('pointermove',e=>{tx=e.clientX/innerWidth-.5;ty=e.clientY/innerHeight-.5},{passive:true});
+      addEventListener('deviceorientation',e=>{if(e.gamma!=null){tx=e.gamma/90;ty=(e.beta-45)/90}},{passive:true});
+      const draw=now=>{
+        if(!reduce)requestAnimationFrame(draw);
+        if(document.hidden||now-last<33)return;last=now;
+        mx+=(tx-mx)*.05;my+=(ty-my)*.05;
+        gl.uniform2f(uR,cv.width,cv.height);gl.uniform1f(uT,(now-t0)/1000+20);gl.uniform2f(uM,mx,my);gl.drawArrays(gl.TRIANGLES,0,3);
+      };
+      requestAnimationFrame(draw);
+    }
+  }
+  // inclinaison 3D des cadres
+  if(!reduce){
+    const SEL='.kpi,.grp,.sale,.cat,.box';let cur=null;
+    const reset=el=>{if(el){el.style.transform='';el.style.setProperty('--glow',0)}};
+    const move=e=>{
+      const el=e.target.closest&&e.target.closest(SEL);
+      if(el!==cur){reset(cur);cur=el}
+      if(!el)return;el.classList.add('tilt');
+      const r=el.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
+      const k=Math.min(1,260/r.width)*7;
+      el.style.transform=`rotateX(${(.5-y)*k}deg) rotateY(${(x-.5)*k}deg) translateZ(0)`;
+      el.style.setProperty('--mx',x*100+'%');el.style.setProperty('--my',y*100+'%');el.style.setProperty('--glow',1);
+    };
+    addEventListener('pointermove',move,{passive:true});
+    addEventListener('pointerdown',move,{passive:true});
+    for(const ev of ['pointerup','pointercancel','pointerleave','scroll'])addEventListener(ev,()=>{reset(cur);cur=null},{passive:true,capture:ev==='scroll'});
+  }
+}
+
 
 render();
 }

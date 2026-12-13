@@ -212,6 +212,7 @@
   function restoreAccents(name, original) {
     const map = {};
     for (const w of String(original).toLowerCase().split(/[^\p{L}\p{N}'-]+/u)) if (w) map[strip(w)] = w;
+    for (const [k, v] of Object.entries(map)) if (k.includes('-')) { const sp = k.replace(/-/g, ' '); if ((' ' + name + ' ').includes(' ' + sp + ' ')) name = (' ' + name + ' ').replace(' ' + sp + ' ', ' ' + v + ' ').trim(); }
     return name.split(' ').map(w => map[w] || map[w + 's'] && map[w + 's'].replace(/s$/, '') || map[w + 'x'] && map[w + 'x'].replace(/x$/, '') || w).join(' ');
   }
 
