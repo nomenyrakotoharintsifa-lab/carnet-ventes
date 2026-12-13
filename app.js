@@ -384,9 +384,22 @@ function startRec(){
 $('mic').onclick=()=>{
   if(!SR){$('txt').focus();toast('Dictée non gérée ici : utilise le micro du clavier.');return}
   if(listening){rec&&rec.stop();return}
-  if(navigator.onLine===false)toast('Pas de réseau : la dictée risque de ne pas marcher. Connecte-toi à internet.');
+  // la dictée par l'appli a besoin d'internet : hors ligne, on bascule sur la saisie à la main
+  if(navigator.onLine===false){toast('Hors ligne : la dictée a besoin d’internet. Écris la vente, ou utilise le micro du clavier.');$('txt').focus();return}
   startRec();
 };
+/* ---------- en ligne / hors ligne ---------- */
+// Tout marche sans internet (enregistrer, catégories, prix, export). Seule la dictée par
+// l'appli a besoin du réseau : hors ligne, on le dit clairement et on guide vers le clavier.
+function updateNet(){
+  const on=navigator.onLine!==false,el=$('net');
+  el.hidden=false;el.className='net '+(on?'on':'off');el.textContent=on?'En ligne':'Hors ligne';
+  $('mic').classList.toggle('nonet',!on);$('mic').setAttribute('aria-label',on?'Dicter la vente':'Hors ligne : écris la vente');
+  if(!listening)setHint(on?HINT:'Hors ligne : écris la vente (ou micro du clavier)');
+}
+addEventListener('online',()=>{updateNet();toast('De retour en ligne : la dictée remarche.')});
+addEventListener('offline',()=>{updateNet();toast('Hors ligne : écris tes ventes, tout est gardé. Le micro revient avec internet.')});
+updateNet();
 
 /* ---------- installation hors ligne ---------- */
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});

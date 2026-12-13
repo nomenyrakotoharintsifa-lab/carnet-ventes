@@ -38,6 +38,11 @@ header{position:relative;padding-top:env(safe-area-inset-top)}
 .hin{max-width:900px;margin:auto;padding:22px 18px 10px;display:flex;align-items:flex-end;gap:12px}
 h1{font-size:30px;line-height:1.02;margin:0;font-weight:800;flex:1;letter-spacing:-.02em;background:linear-gradient(100deg,#fff 30%,#ffd27a 70%,#ff8fb3);-webkit-background-clip:text;background-clip:text;color:transparent}
 .today{font-size:13px;color:var(--soft);text-align:right;text-transform:capitalize}
+.hr{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:5px}
+.net{font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.net::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.net.off{color:#1a1030;background:var(--saffron)}
+.net.on{color:var(--ok);background:rgba(34,197,139,.14)}
 header::after{content:"";display:block;max-width:866px;margin:6px auto 0;height:5px;border-radius:5px;background:repeating-linear-gradient(90deg,var(--saffron) 0 18px,var(--hib) 18px 26px,#fff 26px 30px,var(--hib) 30px 38px);opacity:.9;box-shadow:0 0 18px rgba(255,79,134,.45)}
 /* onglets */
 nav{display:flex;gap:4px;max-width:880px;margin:12px auto 0;padding:5px;position:sticky;top:8px;z-index:6;border-radius:999px;background:rgba(20,22,60,.55);backdrop-filter:blur(18px) saturate(160%);-webkit-backdrop-filter:blur(18px) saturate(160%);box-shadow:var(--edge),var(--d3);border:1px solid var(--line);width:calc(100% - 24px)}
@@ -63,6 +68,7 @@ section:not([hidden]){animation:enter .45s cubic-bezier(.2,.9,.3,1) both}
 .cbtn svg{width:24px;height:24px}
 #langBtn{font-size:12px;font-weight:800;color:#ffd27a;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,210,122,.35)}
 #mic{color:#fff;background:rgba(255,255,255,.08)}
+#mic.nonet{opacity:.4}
 #mic.on{background:var(--hib);animation:pulse 1.2s infinite}
 #go{background:linear-gradient(135deg,#5b63ff,#ff4f86);color:#fff;box-shadow:0 8px 18px -6px rgba(255,79,134,.8),inset 0 1px 0 rgba(255,255,255,.4)}
 @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,79,134,.6)}100%{box-shadow:0 0 0 18px rgba(255,79,134,0)}}
@@ -168,7 +174,7 @@ h2{font-size:20px;margin:26px 2px 10px;letter-spacing:-.01em}
 <div class="sub">Dis ta vente, elle est notée</div>
 <div class="stripe"></div>
 </div>
-<header><div class="hin"><h1>Carnet de ventes</h1><div class="today" id="today"></div></div></header>
+<header><div class="hin"><h1>Carnet de ventes</h1><div class="hr"><div class="net" id="net" hidden></div><div class="today" id="today"></div></div></div></header>
 <nav role="tablist">
 <button role="tab" id="t-vendre" aria-selected="true">Tableau de bord</button>
 <button role="tab" id="t-ventes" aria-selected="false">Classement</button>
