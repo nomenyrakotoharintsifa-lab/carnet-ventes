@@ -138,7 +138,7 @@ function renderDraft(){
   el.innerHTML=`<div class="draft"><h3>${draft.edit?'Modifier la vente':'Nouvelle vente'}</h3>
   ${draft.items.map((it,i)=>`<div class="item" data-i="${i}">
    <label style="grid-column:1/-1">Produit<input data-f="name" value="${esc(it.name)}" list="plist" autocomplete="off"></label>
-   <label>Catégorie<input data-f="category" value="${esc(it.category)}" list="clist" autocomplete="off"></label>
+   <label>Catégorie<input data-f="category" value="${esc(it.category)}" list="clist" autocomplete="off" placeholder="Choisis ou tape la tienne"></label>
    <label>Quantité<input data-f="qty" type="number" min="1" inputmode="numeric" value="${esc(it.qty)}"></label>
    <label>Prix à l'unité<input data-f="price" type="number" min="0" step="any" inputmode="decimal" value="${esc(it.price||'')}"></label>
    <button class="mini x" data-rm="${i}" aria-label="Retirer ce produit">✕</button></div>`).join('')}
@@ -304,7 +304,7 @@ function renderLangs(){
 $('langBtn').onclick=()=>{const i=LANGS.findIndex(x=>x[0]===S.lang);S.lang=LANGS[(i+1)%LANGS.length][0];save();renderLangs();toast('Dictée en '+LANGS.find(l=>l[0]===S.lang)[1])};
 $('addCat').onclick=()=>{const n=$('newCat').value.trim();if(!n)return;S.cats[slug(n)]={name:cap(n)};save();$('newCat').value='';renderProducts()};
 $('newCat').onkeydown=e=>{if(e.key==='Enter')$('addCat').click()};
-$('addProd').onclick=()=>{const n=cap($('newProd').value.trim());if(!n)return;const c=Parse.guessCategory(n);if(!S.cats[slug(c)])S.cats[slug(c)]={name:c};S.products[slug(n)]={name:n,category:c,price:+$('newPrice').value||0,cur:S.main};save();$('newProd').value='';$('newPrice').value='';renderProducts();toast(n+' ajouté dans '+c)};
+$('addProd').onclick=()=>{const n=cap($('newProd').value.trim());if(!n)return;const c=Parse.guessCategory(n,Object.values(S.cats).map(x=>x.name));if(!S.cats[slug(c)])S.cats[slug(c)]={name:c};S.products[slug(n)]={name:n,category:c,price:+$('newPrice').value||0,cur:S.main};save();$('newProd').value='';$('newPrice').value='';renderProducts();toast(n+' ajouté dans '+c)};
 
 /* ---------- partage, export, sauvegarde ---------- */
 async function shareFile(name,type,data,title){

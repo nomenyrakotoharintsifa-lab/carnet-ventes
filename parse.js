@@ -107,8 +107,13 @@
     ['Épicerie', /\b(vanille|epice|poivre|cannelle|girofle|cafe|the|huile|miel|confiture|savon|baume|vanilla|spice|pepper|honey|soap|oil)/],
     ['Accessoires', /\b(porte.?cle|eventail|lunette|ceinture|barrette|chouchou|bandeau|magnet|keychain|fan|belt)/]
   ];
-  function guessCategory(name) {
+  function guessCategory(name, userCats) {
     const n = strip(name);
+    // les catégories de la vendeuse passent avant les miennes
+    if (userCats) for (const c of userCats) {
+      const cn = strip(c);
+      if (cn.length > 2 && (n === cn || n.includes(cn) || cn.includes(n))) return c;
+    }
     for (const [c, re] of CAT_HINTS) if (re.test(n)) return c;
     return 'Divers';
   }
@@ -149,6 +154,8 @@
   const CURTAIL = '(?:' + ALLCUR + ')';
 
   function parse(text, products) {
+    // noms des catégories déjà créées par la vendeuse (pour les respecter)
+    const userCats = [...new Set((products || []).map(p => p && p.category).filter(Boolean))];
     products = products || [];
     const lang = detectLang(text);
     let t = ' ' + String(text).toLowerCase().replace(/[’`]/g, "'") + ' ';
@@ -219,7 +226,7 @@
       if (known && !price) price = known.price || 0;
       // on garde le nom tel qu'il a été dit, avec ses accents
       const nice = known ? known.name : restoreAccents(name, text);
-      items.push({ name: known ? nice : capF(nice), category: known ? known.category : guessCategory(name), qty, price, known: !!known, spoken, cur: known && !cur && !spoken ? known.cur : undefined });
+      items.push({ name: known ? nice : capF(nice), category: known ? known.category : guessCategory(name, userCats), qty, price, known: !!known, spoken, cur: known && !cur && !spoken ? known.cur : undefined });
     }
     return { items, pay, cur, lang };
   }
