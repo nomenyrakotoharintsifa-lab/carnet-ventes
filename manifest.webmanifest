@@ -1,0 +1,16 @@
+{
+  "name": "Carnet de ventes",
+  "short_name": "Ventes",
+  "description": "Noter ses ventes de marché à la voix",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#232a78",
+  "theme_color": "#232a78",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}

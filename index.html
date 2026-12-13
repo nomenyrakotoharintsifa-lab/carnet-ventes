@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Carnet de ventes</title>
+<meta name="theme-color" content="#232a78">
+<meta name="description" content="Noter ses ventes de marché à la voix : produit, quantité, prix, paiement. Totaux par jour, catégorie et moyen de paiement.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{color-scheme:light;--bg:#fff;--ink:#151733;--soft:#5b5f80;--card:#f4f3fb;--line:#e2e0f0;--indigo:#232a78;--saffron:#f2b134;--hib:#e0386a;--ok:#1b8a5a}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,Roboto,sans-serif;overflow-x:clip;padding-bottom:env(safe-area-inset-bottom)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--saffron);outline-offset:2px}
+header{background:var(--indigo);color:#fff;position:relative;padding-top:env(safe-area-inset-top)}
+header::after{content:"";position:absolute;inset:auto 0 0 0;height:12px;background:repeating-linear-gradient(90deg,var(--saffron) 0 18px,var(--hib) 18px 26px,#fff 26px 30px,var(--hib) 30px 38px)}
+.hin{max-width:900px;margin:auto;padding:14px 16px 26px;display:flex;align-items:center;gap:12px}
+h1{font-size:26px;line-height:1.05;margin:0;font-weight:800;flex:1}
+.today{font-size:14px;opacity:.85;text-align:right}
+nav{display:flex;gap:4px;max-width:900px;margin:auto;padding:10px 12px 0;position:sticky;top:0;background:var(--bg);z-index:5}
+nav button{flex:1;min-height:48px;border:0;border-radius:12px 12px 0 0;background:var(--card);font-weight:700;color:var(--soft);font-size:15px}
+nav button[aria-selected=true]{background:var(--indigo);color:#fff}
+main{max-width:900px;margin:auto;padding:0 14px 60px}
+section{border-top:4px solid var(--indigo);padding-top:16px}
+section[hidden]{display:none}
+.mic-zone{display:grid;justify-items:center;gap:10px;padding:6px 0 14px}
+#mic{width:150px;height:150px;border-radius:50%;border:0;background:var(--hib);color:#fff;display:grid;place-items:center;box-shadow:0 0 0 10px rgba(224,56,106,.18)}
+#mic svg{width:64px;height:64px}
+#mic.on{background:var(--ok);animation:pulse 1.2s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 24px rgba(27,138,90,.15)}}
+@media(prefers-reduced-motion:reduce){#mic.on{animation:none}}
+.hint{color:var(--soft);font-size:15px;text-align:center;max-width:46ch}
+textarea{width:100%;min-height:84px;padding:12px;border:2px solid var(--line);border-radius:12px;background:var(--bg);font-size:17px;resize:vertical}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{min-height:50px;padding:0 18px;border-radius:12px;border:2px solid var(--indigo);background:var(--indigo);color:#fff;font-weight:700}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn.big{flex:1;font-size:18px}
+.btn.save{background:var(--ok);border-color:var(--ok)}
+.btn:disabled{opacity:.5}
+.mini{min-height:42px;min-width:42px;border:0;border-radius:10px;background:var(--card);color:var(--soft);font-size:16px}
+.status{min-height:22px;font-size:14px;color:var(--soft);margin:8px 0}
+.draft{background:var(--card);border-radius:16px;padding:14px;margin-top:10px;border-left:8px solid var(--saffron)}
+.draft h3{margin:0 0 8px;font-size:18px}
+.item{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;margin-bottom:10px;padding-bottom:10px;border-bottom:1px dashed var(--line);align-items:end}
+.item .x{justify-self:end}
+@media(min-width:640px){.item{grid-template-columns:minmax(0,2fr) minmax(0,1.4fr) 70px 100px 42px;border:0;padding:0}}
+.item label{font-size:13px;color:var(--soft);display:grid;gap:2px}
+.item input,.fld{width:100%;min-height:46px;padding:6px 10px;border:2px solid var(--line);border-radius:10px;background:var(--bg);font-size:16px}
+.pays{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0 12px}
+.pays button{min-height:50px;border-radius:12px;border:2px solid var(--line);background:var(--bg);font-weight:700}
+.pays button[aria-pressed=true]{color:#fff;border-color:transparent}
+.total{font-size:24px;font-weight:800;margin:6px 0 10px}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.kpi{background:var(--card);border-radius:14px;padding:12px}
+.kpi b{display:block;font-size:24px;line-height:1.15}
+.kpi span{font-size:13px;color:var(--soft)}
+.kpi.main{background:var(--indigo);color:#fff}.kpi.main span{color:#d9dbff}
+h2{font-size:21px;margin:22px 0 8px}
+.bars>div{margin:8px 0}
+.bar{display:flex;justify-content:space-between;font-size:15px;gap:8px}
+.track{height:12px;background:var(--card);border-radius:6px;overflow:hidden;margin-top:3px}
+.track i{display:block;height:100%;border-radius:6px}
+.sale{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);align-items:flex-start}
+.sale .t{font-size:13px;color:var(--soft);width:46px;flex:none;padding-top:2px}
+.sale .d{flex:1}
+.sale .amt{font-weight:800;white-space:nowrap;text-align:right}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:1px 8px;border-radius:999px;color:#fff;vertical-align:1px}
+.filters{display:flex;gap:6px;flex-wrap:wrap}
+.filters button{min-height:42px;padding:0 14px;border-radius:999px;border:2px solid var(--line);background:var(--bg)}
+.filters button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.cat{background:var(--card);border-radius:14px;padding:12px;margin:10px 0}
+.cat h3{margin:0 0 6px;font-size:17px;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.prod{display:grid;grid-template-columns:minmax(0,1fr) 84px 78px 42px;gap:6px;align-items:center;margin:6px 0}
+.prod input,.prod select{min-height:42px;padding:4px 8px;border:2px solid var(--line);border-radius:8px;background:var(--bg);width:100%;font-size:16px}
+.empty{color:var(--soft);font-style:italic}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;font-weight:700;display:none;z-index:9;max-width:90vw;text-align:center}
+.note{font-size:13px;color:var(--soft)}
+.box{background:var(--card);border-radius:14px;padding:14px;margin:10px 0}
+.box h3{margin:0 0 6px;font-size:17px}
+#install{display:none;margin:0 0 12px;width:100%}
+.chips{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.chips button{min-height:40px;padding:0 14px;border-radius:999px;border:2px solid var(--line);background:var(--bg);font-weight:700;font-size:14px}
+.chips button[aria-pressed=true]{background:var(--indigo);color:#fff;border-color:var(--indigo)}
+.chips.left{justify-content:flex-start;margin:4px 0 10px}
+.multi{font-size:14px;margin-top:4px;color:#d9dbff}
+.rates label{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:15px}
+.rates input{width:120px;min-height:42px;padding:4px 8px;border:2px solid var(--line);border-radius:8px;font-size:16px}
+#splash{position:fixed;inset:0;z-index:50;background:var(--indigo);display:grid;place-items:center;align-content:center;gap:18px;color:#fff;transition:transform .5s cubic-bezier(.7,0,.3,1),opacity .5s}
+#splash.out{transform:translateY(-100%)}
+#splash .logo{width:120px;height:120px;animation:pop .7s cubic-bezier(.2,1.6,.4,1) both}
+#splash .name{font-size:30px;font-weight:800;animation:rise .6s .25s both}
+#splash .sub{font-size:15px;opacity:.85;animation:rise .6s .4s both}
+#splash .stripe{position:absolute;left:0;right:0;bottom:18%;height:16px;background:repeating-linear-gradient(90deg,var(--saffron) 0 18px,var(--hib) 18px 26px,#fff 26px 30px,var(--hib) 30px 38px);transform-origin:left;animation:sweep .8s .1s cubic-bezier(.6,0,.2,1) both}
+#splash .wave i{display:inline-block;width:6px;height:18px;margin:0 3px;border-radius:3px;background:var(--saffron);animation:bar .9s ease-in-out infinite}
+#splash .wave i:nth-child(2){animation-delay:.1s;background:#fff}#splash .wave i:nth-child(3){animation-delay:.2s;background:var(--hib)}#splash .wave i:nth-child(4){animation-delay:.3s;background:#fff}#splash .wave i:nth-child(5){animation-delay:.4s}
+@keyframes pop{from{transform:scale(.2) rotate(-12deg);opacity:0}}
+@keyframes rise{from{transform:translateY(16px);opacity:0}}
+@keyframes sweep{from{transform:scaleX(0)}}
+@keyframes bar{50%{transform:scaleY(2.2)}}
+@media(prefers-reduced-motion:reduce){#splash,#splash *{animation:none!important;transition:opacity .3s!important}#splash.out{transform:none;opacity:0}}
+</style></head>
+<body>
+<div id="splash" aria-hidden="true">
+<svg class="logo" viewBox="0 0 120 120"><rect x="20" y="10" width="62" height="84" rx="9" fill="#fff"/><rect x="31" y="26" width="40" height="6" rx="3" fill="#232a78"/><rect x="31" y="41" width="28" height="6" rx="3" fill="#232a78"/><rect x="31" y="56" width="40" height="6" rx="3" fill="#232a78"/><rect x="31" y="71" width="24" height="6" rx="3" fill="#232a78"/><circle cx="84" cy="84" r="26" fill="#e0386a"/><rect x="78" y="69" width="12" height="22" rx="6" fill="#fff"/><path d="M72 84a12 12 0 0 0 24 0" stroke="#fff" stroke-width="3" fill="none"/><rect x="82.5" y="96" width="3" height="7" fill="#fff"/></svg>
+<div class="name">Carnet de ventes</div>
+<div class="wave"><i></i><i></i><i></i><i></i><i></i></div>
+<div class="sub">Dis ta vente, elle est notée</div>
+<div class="stripe"></div>
+</div>
+<header><div class="hin"><h1>Carnet de ventes</h1><div class="today" id="today"></div></div></header>
+<nav role="tablist">
+<button role="tab" id="t-vendre" aria-selected="true">Vendre</button>
+<button role="tab" id="t-ventes" aria-selected="false">Mes ventes</button>
+<button role="tab" id="t-produits" aria-selected="false">Produits</button>
+</nav>
+<main>
+<section id="p-vendre">
+<button class="btn save" id="install">Installer l'appli sur le téléphone</button>
+<div class="mic-zone">
+<button id="mic" aria-label="Dicter une vente"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v7a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V22h2v-3.1A7 7 0 0 0 19 12h-2z"/></svg></button>
+<div class="hint" id="hint">Appuie et parle : « 2 sacs raphia à 5000, payé en Wave »</div>
+<div class="chips" id="langs" role="group" aria-label="Langue parlée"></div>
+</div>
+<textarea id="txt" placeholder="Ou écris la vente ici… ex : 1 nappe brodée 15 000 et 3 porte-clés à 1000, en espèces"></textarea>
+<div class="row" style="margin-top:8px"><button class="btn big" id="go">Analyser</button><button class="btn ghost" id="manual">À la main</button></div>
+<div class="status" id="st"></div>
+<div id="draft"></div>
+<h2>Aujourd'hui</h2>
+<div id="todayList"></div>
+</section>
+
+<section id="p-ventes" hidden>
+<div class="filters" id="per"></div>
+<div class="kpis" id="kpis"></div>
+<h2>Par paiement</h2><div class="bars" id="byPay"></div>
+<h2>Par catégorie</h2><div class="bars" id="byCat"></div>
+<h2>Par produit</h2><div class="bars" id="byProd"></div>
+<h2>Détail</h2><div id="list"></div>
+<div class="row" style="margin-top:16px"><button class="btn ghost" id="share">Envoyer le résumé</button><button class="btn ghost" id="csv">Exporter Excel (CSV)</button></div>
+</section>
+
+<section id="p-produits" hidden>
+<p class="note">Les produits dictés s'ajoutent tout seuls. Ici on crée les catégories, on corrige les noms et on met les prix habituels : ensuite il suffit de dire « un sac raphia, espèces » et le prix se met tout seul.</p>
+<div class="row"><input class="fld" id="newCat" placeholder="Nouvelle catégorie (ex : Sacs)" style="flex:1"><button class="btn" id="addCat">Ajouter</button></div>
+<div class="row" style="margin-top:8px"><input class="fld" id="newProd" placeholder="Nouveau produit" style="flex:2"><input class="fld" id="newPrice" type="number" inputmode="decimal" placeholder="Prix" style="flex:1"><button class="btn" id="addProd">+</button></div>
+<div id="cats"></div>
+<div class="box"><h3>Réglages</h3>
+<label class="note">Langue parlée pour la dictée <select class="fld" id="langSel"></select></label>
+<label class="note" style="display:block;margin-top:10px">Devise principale (celle des totaux) <select class="fld" id="cur"></select></label>
+<div class="rates" id="rates"></div>
+<p class="note">Une vente garde la devise dans laquelle elle a été payée. Les totaux convertissent tout dans la devise principale avec ces taux.</p></div>
+<div class="box"><h3>Sauvegarde</h3>
+<p class="note">Les ventes sont gardées dans le téléphone. Fais une sauvegarde de temps en temps (envoie-la-toi sur WhatsApp ou par mail) pour ne rien perdre si le téléphone est changé.</p>
+<div class="row"><button class="btn ghost" id="backup">Sauvegarder</button><button class="btn ghost" id="restoreBtn">Restaurer</button><input type="file" id="restore" accept=".json,application/json" hidden></div>
+<p class="note" id="lastBk"></p></div>
+</section>
+</main>
+<div class="toast" id="toast"></div>
+<script src="parse.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
