@@ -296,12 +296,12 @@ function renderSettings(){
     return `<label>1 ${esc(curLabel(c))} = ${fixed?`<b>${esc(money(rate(c)))}</b> <span class="note">(taux fixe)</span>`:`<input type="number" min="0" step="any" inputmode="decimal" data-rate="${esc(c)}" value="${esc(S.rates[S.main+'>'+c]||'')}" placeholder="?"> ${esc(curLabel(S.main))}`}</label>`}).join('');
   $('rates').querySelectorAll('[data-rate]').forEach(i=>i.onchange=()=>{const k=S.main+'>'+i.dataset.rate;if(+i.value>0)S.rates[k]=+i.value;else delete S.rates[k];save();toast('Taux enregistré')});
 }
-$('langSel').onchange=()=>{S.lang=$('langSel').value;save();renderLangs()};
+$('langSel').onchange=()=>{S.lang=$('langSel').value;forceFr=false;save();renderLangs()};
 $('cur').onchange=()=>{S.main=$('cur').value;save();render();renderSettings()};
 function renderLangs(){
   const l=LANGS.find(x=>x[0]===S.lang)||LANGS[0];$('langBtn').textContent=l[2];$('langBtn').setAttribute('aria-label','Langue parlée : '+l[1]);
 }
-$('langBtn').onclick=()=>{const i=LANGS.findIndex(x=>x[0]===S.lang);S.lang=LANGS[(i+1)%LANGS.length][0];save();renderLangs();toast('Dictée en '+LANGS.find(l=>l[0]===S.lang)[1])};
+$('langBtn').onclick=()=>{const i=LANGS.findIndex(x=>x[0]===S.lang);S.lang=LANGS[(i+1)%LANGS.length][0];forceFr=false;save();renderLangs();toast('Dictée en '+LANGS.find(l=>l[0]===S.lang)[1])};
 $('addCat').onclick=()=>{const n=$('newCat').value.trim();if(!n)return;S.cats[slug(n)]={name:cap(n)};save();$('newCat').value='';renderProducts()};
 $('newCat').onkeydown=e=>{if(e.key==='Enter')$('addCat').click()};
 $('addProd').onclick=()=>{const n=cap($('newProd').value.trim());if(!n)return;const c=Parse.guessCategory(n,Object.values(S.cats).map(x=>x.name));if(!S.cats[slug(c)])S.cats[slug(c)]={name:c};S.products[slug(n)]={name:n,category:c,price:+$('newPrice').value||0,cur:S.main};save();$('newProd').value='';$('newPrice').value='';renderProducts();toast(n+' ajouté dans '+c)};
@@ -349,18 +349,20 @@ $('restore').onchange=async()=>{
 
 /* ---------- micro ---------- */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-let rec=null,listening=false,base='',best='',stream=null,trackOK=null;
+let rec=null,listening=false,base='',best='',stream=null,trackOK=null,heard=false,forceFr=false;
 const HINT='Dis ou écris une vente…';
 if(!SR){setHint('Écris la vente (ou micro du clavier)…')}
 function stopStream(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
-$('mic').onclick=()=>{
-  if(!SR){$('txt').focus();return}
-  if(listening){rec&&rec.stop();return}
-  rec=new SR();rec.lang=S.lang;rec.interimResults=true;rec.continuous=false;rec.maxAlternatives=4;
-  base=$('txt').value.trim()?$('txt').value.trim()+' ':'';best='';
-  rec.onstart=()=>{listening=true;$('mic').classList.add('on');setHint('J’écoute…');if(navigator.vibrate)navigator.vibrate(30)};
+// Android ne sait dicter qu'en quelques langues : le wolof et le malgache passent par le français
+// (les mots wolof de nombres et de prix sont de toute façon compris par l'analyse).
+const SPEECHLOC=l=>forceFr?'fr-FR':({'fr-FR':'fr-FR','en-US':'en-US','wo-SN':'fr-FR','mg-MG':'fr-FR'}[l]||'fr-FR');
+function startRec(){
+  rec=new SR();rec.lang=SPEECHLOC(S.lang);rec.interimResults=true;rec.continuous=false;rec.maxAlternatives=4;
+  base=$('txt').value.trim()?$('txt').value.trim()+' ':'';best='';heard=false;
+  rec.onstart=()=>{listening=true;$('mic').classList.add('on');setHint('J’écoute… parle maintenant');toast('J’écoute… parle maintenant');if(navigator.vibrate)navigator.vibrate(30)};
+  rec.onaudiostart=()=>{heard=true};
   rec.onresult=e=>{
-    let interim='';const finals=[];
+    heard=true;let interim='';const finals=[];
     for(const r of e.results){if(r.isFinal)finals.push(r);else interim+=r[0].transcript}
     if(finals.length){
       // plusieurs versions possibles de ce qui a été entendu : on garde celle qui parle le plus de vente
@@ -368,11 +370,22 @@ $('mic').onclick=()=>{
       for(let a=0;a<n;a++)cands.push(finals.map(r=>(r[a]||r[0]).transcript).join(' '));
       best=cands.map(c=>[c,scoreText(c)]).sort((x,y)=>y[1]-x[1])[0][0];
     }
-    $('txt').value=base+(best+' '+interim).trim();
+    $('txt').value=base+(best+' '+interim).trim();grow();
   };
-  rec.onerror=e=>{const m={'not-allowed':'Autorise le micro pour cette appli (paramètres de Chrome).','no-speech':'Je n’ai rien entendu, réessaie.','network':'Pas de réseau pour la dictée : utilise le micro du clavier.','audio-capture':'Micro occupé ou introuvable.','language-not-supported':'Cette langue n’est pas disponible pour la dictée sur ce téléphone : choisis FR ou utilise le micro du clavier.'}[e.error];if(m)toast(m);if(e.error==='audio-capture')trackOK=false};
-  rec.onend=()=>{listening=false;stopStream();$('mic').classList.remove('on');setHint(HINT);if(best.trim())analyse()};
-  try{rec.start()}catch(e){toast('Micro indisponible, réessaie')}
+  rec.onerror=e=>{
+    // langue non gérée : on rebascule en français et on réessaie une fois
+    if((e.error==='language-not-supported'||e.error==='service-not-allowed')&&!forceFr){forceFr=true;listening=false;toast('Dictée dans cette langue indisponible : je passe en français.');setTimeout(()=>{try{startRec()}catch(_){}},300);return}
+    const m={'not-allowed':'Micro bloqué : autorise-le dans Chrome (⋮ → Paramètres → Paramètres des sites → Micro).','no-speech':'Je n’ai rien entendu. Parle plus près du micro, puis réessaie.','network':'La dictée a besoin d’internet. Connecte-toi au réseau, ou utilise le micro du clavier.','audio-capture':'Micro occupé ou introuvable. Ferme les autres applis qui l’utilisent.','service-not-allowed':'La dictée n’est pas disponible sur ce téléphone : utilise le micro du clavier.','language-not-supported':'Langue de dictée indisponible : utilise le micro du clavier.'}[e.error];
+    if(m)toast(m);if(e.error==='audio-capture')trackOK=false;
+  };
+  rec.onend=()=>{listening=false;stopStream();$('mic').classList.remove('on');setHint(HINT);if(best.trim())analyse();else if(heard)toast('Je n’ai pas bien compris. Réessaie, ou écris la vente.')};
+  try{rec.start()}catch(e){listening=false;$('mic').classList.remove('on');toast('Micro indisponible, réessaie dans un instant.')}
+}
+$('mic').onclick=()=>{
+  if(!SR){$('txt').focus();toast('Dictée non gérée ici : utilise le micro du clavier.');return}
+  if(listening){rec&&rec.stop();return}
+  if(navigator.onLine===false)toast('Pas de réseau : la dictée risque de ne pas marcher. Connecte-toi à internet.');
+  startRec();
 };
 
 /* ---------- installation hors ligne ---------- */
