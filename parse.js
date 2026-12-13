@@ -128,6 +128,8 @@
     + 'the an of at for each paid pay with by sold sell i we it is in piece pieces total and '
     + 'ci bi yi ak ag dafa jend jaay fey ma na nga mu ba ko '
     + 'wave orange money om especes espece cash liquide carte bancaire cb sans contact monnaie billet card').split(' '));
+  const CUTW = new Set('qui que qu parce car mais quand si lorsque elle il ils elles on tu je nous vous lui leur mon ma mes ton ta tes son ses notre votre leurs ici la-bas maintenant aujourd hier demain because but who that she he they you my your his her today when'.split(' '));
+  const TIMEW = new Set('heure heures h minute minutes min seconde secondes jour jours an ans annee annees mois semaine semaines fois hour hours year years day days time times'.split(' '));
   const KEEP_S = new Set('tapis bas gris souris anis ananas mais bois jus pays fois prix vis puis cles porte-cles corps bras velours lilas cabas dress'.split(' '));
   const tokens = s => strip(s).replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(w => w && !STOP.has(w)).map(stem);
 
@@ -153,6 +155,7 @@
     const pay = payGuess(t);
     let cur = curGuess(t);
     // bruits de conversation
+    t = t.replace(/[?!;:…]+/g, ' , ').replace(/\.(?=\s|$)/g, ' , ');
     t = ' ' + strip(t).replace(/'/g, ' ').replace(FILLRE, ' ').replace(FILLRE, ' ') + ' ';
     // phrase de paiement (où qu'elle soit dans la phrase)
     t = t.replace(/(?<![a-z])(?:(?:paye(?:e|es|s)?|regle(?:e|es|s)?|paid|pay(?:ed)?|fey(?:e)?|paiement)\s+)?(?:(?:en|par|avec|via|by|with|in|ci|ak)\s+)?(orange money|carte bancaire|carte bleue|sans contact|credit card|debit card|wave|waves|ouave|om|especes?|cash|liquide|carte|cb|card|xaalis)\b/g, ' , ');
@@ -178,6 +181,14 @@
       let rest = p;
       const lead = rest.match(new RegExp('^(?:(?:j ai |on a |i |we )?(?:vendu|sold|jaay na|jaay) )?(?:les? |la |the )?(\\d+(?:\\.\\d+)?)\\s+(?!\\d|' + CURTAIL + '(?:\\s|$))'));
       if (lead) { qty = Math.max(1, Math.round(+lead[1])); hasQty = true; rest = rest.slice(lead[0].length); }
+      else {
+        const mid = rest.match(new RegExp('(?:^|\\s)(\\d{1,2})\\s+(?!\\d|' + CURTAIL + '(?:\\s|$)|(?:a|au|pour|de|chacun|chacune|piece|each|fois|heures?|h|ans?|minutes?|jours?)(?:\\s|$))(?=[a-z])'));
+        if (mid && +mid[1] > 0 && +mid[1] <= 50) {
+          const before = rest.slice(0, mid.index).trim();
+          const bk = before && matchProduct(before, products);
+          if (!bk) { qty = +mid[1]; hasQty = true; rest = rest.slice(mid.index + mid[0].length); }
+        }
+      }
       const pm = rest.match(new RegExp('(?:\\b(a|au prix de|pour|for|at|de|chacun|chacune|piece|each|ci)\\s+)?(\\d+(?:\\.\\d+)?)\\s*(' + CURTAIL + ')?(?:\\s+(piece|chacun|chacune|l unite|la piece|each|le tout|en tout|in total|total|les \\d+))?\\s*$'));
       const anyNum = rest.match(/(\d+(?:\.\d+)?)(?!.*\d)/);
       if (pm) { price = +pm[2]; if (/^(pour|for)$/.test(pm[1] || '') || /tout|total|les \d+/.test(pm[4] || '')) isTotal = true; rest = rest.slice(0, pm.index); }
@@ -191,12 +202,17 @@
       while (ws.length && isStop(ws[ws.length - 1])) ws.pop();
       ws = ws.filter(w => !CUR_RE.test(w));
       if (qty > 1) ws = ws.map(w => /[^s][sx]$/.test(w) && w.length > 3 && !KEEP_S.has(w) ? w.slice(0, -1) : w);
+      const cut = ws.findIndex((w, i) => i > 0 && CUTW.has(w));
+      if (cut > 0) ws = ws.slice(0, cut);
+      while (ws.length && isStop(ws[ws.length - 1])) ws.pop();
+      if (ws.length > 5 && !matchProduct(ws.join(' '), products)) ws = ws.slice(-5);
       let name = ws.join(' ').trim();
       const known = name ? matchProduct(name, products) : null;
       // prix dit seul après une pause : on le rattache au produit précédent
       const prev = items[items.length - 1];
       if (!name && price && prev && !prev.spoken) { prev.price = price; prev.spoken = true; continue; }
       if (!name) continue;
+      if (ws.every(w => TIMEW.has(w))) continue;
       // un bout de phrase sans chiffre ni produit connu, c'est du bruit (conversation, voisins…)
       if (!known && !hasQty && !price && !hasCatHint(name)) continue;
       const spoken = !!price;

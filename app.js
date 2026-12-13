@@ -77,7 +77,8 @@ function analyse(textIn){
   if(r.items[0].name){
     const miss=[];if(r.items.some(i=>!i.price))miss.push('le prix');if(!r.pay)miss.push('le paiement');
     const lg=r.lang&&LANGNAME[r.lang]?'Langue détectée : '+LANGNAME[r.lang]+'. ':'';
-    $('st').textContent=lg+(miss.length?'Il manque '+miss.join(' et ')+' : complète ci-dessous.':'Vérifie puis enregistre.');
+    const got=r.items.map(i=>(i.qty>1?i.qty+' × ':'')+i.name+(i.price?' à '+money(i.price,cur):'')).join(', ')+(r.pay?' · '+payOf(r.pay).l:'');
+    $('st').textContent='Compris : '+got+'. '+lg+(miss.length?'Il manque '+miss.join(' et ')+' : complète ci-dessous.':'Vérifie puis enregistre.');
   }
   if($('p-vendre').hidden)show('vendre');
   renderDraft();$('sheet').scrollTop=0;
@@ -317,14 +318,8 @@ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 let rec=null,listening=false,base='',best='',stream=null,trackOK=null;
 const HINT='Dis ou écris une vente…';
 if(!SR){setHint('Écris la vente (ou micro du clavier)…')}
-// micro avec réduction du bruit de fond (si le téléphone le permet)
-async function cleanTrack(){
-  if(trackOK===false||!navigator.mediaDevices?.getUserMedia)return null;
-  if(!('processLocally' in SR.prototype)&&typeof SR.available!=='function'){trackOK=false;return null}
-  try{stream=await navigator.mediaDevices.getUserMedia({audio:{noiseSuppression:true,echoCancellation:true,autoGainControl:true,channelCount:1}});return stream.getAudioTracks()[0]}catch(e){return null}
-}
 function stopStream(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
-$('mic').onclick=async()=>{
+$('mic').onclick=()=>{
   if(!SR){$('txt').focus();return}
   if(listening){rec&&rec.stop();return}
   rec=new SR();rec.lang=S.lang;rec.interimResults=true;rec.continuous=false;rec.maxAlternatives=4;
@@ -343,9 +338,7 @@ $('mic').onclick=async()=>{
   };
   rec.onerror=e=>{const m={'not-allowed':'Autorise le micro pour cette appli (paramètres de Chrome).','no-speech':'Je n’ai rien entendu, réessaie.','network':'Pas de réseau pour la dictée : utilise le micro du clavier.','audio-capture':'Micro occupé ou introuvable.','language-not-supported':'Cette langue n’est pas disponible pour la dictée sur ce téléphone : choisis FR ou utilise le micro du clavier.'}[e.error];if(m)toast(m);if(e.error==='audio-capture')trackOK=false};
   rec.onend=()=>{listening=false;stopStream();$('mic').classList.remove('on');setHint(HINT);if(best.trim())analyse()};
-  const track=await cleanTrack();
-  try{if(track){rec.start(track);trackOK=true}else rec.start()}
-  catch(e){stopStream();trackOK=false;try{rec.start()}catch(e2){toast('Micro indisponible')}}
+  try{rec.start()}catch(e){toast('Micro indisponible, réessaie')}
 };
 
 /* ---------- installation hors ligne ---------- */
