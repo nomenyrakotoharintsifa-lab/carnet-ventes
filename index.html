@@ -40,6 +40,12 @@ section[hidden]{display:none}
 @media(prefers-reduced-motion:reduce){#mic.on{animation:none}}
 .sheet{max-width:900px;margin:0 auto 8px;max-height:62vh;overflow:auto;background:var(--bg);border-radius:18px;box-shadow:0 -6px 30px rgba(21,23,51,.18);padding:4px 12px 10px}
 .sheet[hidden]{display:none}
+.grp{background:var(--card);border-radius:14px;padding:10px 12px;margin:10px 0}
+.grp summary{list-style:none;cursor:pointer}.grp summary::-webkit-details-marker{display:none}
+.grp .gh{display:flex;justify-content:space-between;gap:8px;font-weight:800;font-size:17px}
+.grp .gh small{font-weight:400;color:var(--soft);font-size:13px;display:block}
+.ln{display:flex;gap:8px;padding:8px 0;border-top:1px solid var(--line);font-size:15px;align-items:baseline}
+.ln .w{color:var(--soft);font-size:13px;width:70px;flex:none}.ln .n{flex:1}.ln b{white-space:nowrap}
 .day{font-size:14px;font-weight:800;color:var(--indigo);margin:18px 0 0;padding-bottom:4px;border-bottom:2px solid var(--line);display:flex;justify-content:space-between}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .btn{min-height:50px;padding:0 18px;border-radius:12px;border:2px solid var(--indigo);background:var(--indigo);color:#fff;font-weight:700}
@@ -120,7 +126,7 @@ h2{font-size:21px;margin:22px 0 8px}
 <header><div class="hin"><h1>Carnet de ventes</h1><div class="today" id="today"></div></div></header>
 <nav role="tablist">
 <button role="tab" id="t-vendre" aria-selected="true">Tableau de bord</button>
-<button role="tab" id="t-ventes" aria-selected="false">Mes ventes</button>
+<button role="tab" id="t-ventes" aria-selected="false">Classement</button>
 <button role="tab" id="t-produits" aria-selected="false">Produits</button>
 </nav>
 <main>
@@ -131,11 +137,9 @@ h2{font-size:21px;margin:22px 0 8px}
 
 <section id="p-ventes" hidden>
 <div class="filters" id="per"></div>
-<div class="kpis" id="kpis"></div>
-<h2>Par paiement</h2><div class="bars" id="byPay"></div>
-<h2>Par catégorie</h2><div class="bars" id="byCat"></div>
-<h2>Par produit</h2><div class="bars" id="byProd"></div>
-<h2>Détail</h2><div id="list"></div>
+<h2 style="margin-top:14px">Ranger par</h2><div class="filters" id="sortBy"></div>
+<div id="groups"></div>
+<h2>Résumé</h2><div class="kpis" id="kpis"></div>
 <div class="row" style="margin-top:16px"><button class="btn ghost" id="share">Envoyer le résumé</button><button class="btn ghost" id="csv">Exporter Excel (CSV)</button></div>
 </section>
 

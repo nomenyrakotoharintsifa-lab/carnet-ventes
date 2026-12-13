@@ -25,7 +25,7 @@ for(const p of Object.values(S.products))if(!p.cur)p.cur=S.main;
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Mémoire du téléphone pleine !')}};
 save();
-let period='today',draft=null;
+let period='today',draft=null,sortBy='cat';
 
 /* ---------- devises ---------- */
 const fmtCache={};
@@ -207,20 +207,38 @@ function render(){
     const nb=ss.reduce((a,s)=>a+s.items.reduce((x,i)=>x+i.qty,0),0);
     const t=sumUp(ss.map(s=>({v:s.total,cur:s.cur})));
     $('kpis').innerHTML=totalKpi("Chiffre d'affaires",ss)+`<div class="kpi"><span>Ventes</span><b>${ss.length}</b></div><div class="kpi"><span>Articles vendus</span><b>${nb}</b></div>`+(t.missing.length||!ss.length?'':`<div class="kpi" style="grid-column:1/-1"><span>Panier moyen</span><b>${esc(money(t.conv/ss.length))}</b></div>`);
-    const byP={},byC={},byI={};let skipped=0;
-    ss.forEach(s=>{const r=rate(s.cur);if(r==null){skipped++;return}
-      byP[s.pay]=(byP[s.pay]||0)+s.total*r;
-      s.items.forEach(i=>{const c=i.category||'Divers',v=i.qty*i.price*r;byC[c]=byC[c]||{v:0,n:0};byC[c].v+=v;byC[c].n+=i.qty;byI[i.name]=byI[i.name]||{v:0,n:0,c:catColor(c)};byI[i.name].v+=v;byI[i.name].n+=i.qty})});
-    bars($('byPay'),Object.entries(byP).map(([k,v])=>({l:payOf(k).l,v,c:payOf(k).c})).sort((a,b)=>b.v-a.v));
-    bars($('byCat'),Object.entries(byC).map(([k,o])=>({l:k,v:o.v,n:o.n+' art.',c:catColor(k)})).sort((a,b)=>b.v-a.v));
-    bars($('byProd'),Object.entries(byI).map(([k,o])=>({l:k,v:o.v,n:o.n+' vendu'+(o.n>1?'s':''),c:o.c})).sort((a,b)=>b.v-a.v).slice(0,20));
-    if(skipped)$('byPay').insertAdjacentHTML('beforeend',`<p class="note">${skipped} vente(s) dans une devise sans taux ne sont pas comptées dans ces barres.</p>`);
-    $('list').innerHTML=ss.length?ss.slice(0,300).map(s=>saleRow(s,period!=='today')).join(''):'<p class="empty">Aucune vente.</p>';
-    bindRows($('list'));
+    renderGroups(ss);
   }
   if(!$('p-produits').hidden&&!$('p-produits').contains(document.activeElement)){renderProducts();renderSettings()}
   renderLangs();
   $('lastBk').textContent=S.lastBackup?'Dernière sauvegarde : '+new Date(S.lastBackup).toLocaleDateString('fr-FR'):'Aucune sauvegarde pour l’instant.';
+}
+const SORTS=[['cat','Catégorie'],['pay','Paiement'],['price','Prix'],['prod','Produit'],['cur','Devise']];
+const BANDS=[[0,5000,'Moins de 5 000'],[5000,15000,'5 000 à 15 000'],[15000,50000,'15 000 à 50 000'],[50000,Infinity,'Plus de 50 000']];
+function renderGroups(ss){
+  $('sortBy').innerHTML=SORTS.map(([k,l])=>`<button data-s="${k}" aria-pressed="${sortBy===k}">${l}</button>`).join('');
+  $('sortBy').querySelectorAll('button').forEach(b=>b.onclick=()=>{sortBy=b.dataset.s;render()});
+  // une ligne par article vendu
+  const lines=[];ss.forEach(s=>s.items.forEach(i=>lines.push({s,i,v:i.qty*i.price,unitMain:toMain(i.price,s.cur)})));
+  const keyOf=L=>{
+    if(sortBy==='cat')return[L.i.category||'Divers',L.i.category||'Divers',catColor(L.i.category||'Divers')];
+    if(sortBy==='pay'){const p=payOf(L.s.pay);return[p.k,p.l,p.c]}
+    if(sortBy==='prod')return[L.i.name,L.i.name,catColor(L.i.category||'Divers')];
+    if(sortBy==='cur')return[L.s.cur,curLabel(L.s.cur),'#232a78'];
+    const u=L.unitMain;if(u==null)return['?','Prix sans taux de change','#888'];
+    const rx=rate('XOF'),x=rx?u/rx:u,unit=rx?'F CFA':curLabel(S.main);
+    const bi=BANDS.findIndex(b=>x>=b[0]&&x<b[1]);return['b'+bi,BANDS[bi][2]+' '+unit+' l’unité','#f2b134'];
+  };
+  const G={};lines.forEach(L=>{const [k,l,c]=keyOf(L);(G[k]=G[k]||{k,l,c,lines:[],n:0}).lines.push(L);G[k].n+=L.i.qty});
+  let groups=Object.values(G).map(g=>({...g,t:sumUp(g.lines.map(L=>({v:L.v,cur:L.s.cur})))}));
+  if(sortBy==='price')groups.sort((a,b)=>b.k.localeCompare(a.k));else groups.sort((a,b)=>b.t.conv-a.t.conv);
+  const max=Math.max(1,...groups.map(g=>g.t.conv));
+  $('groups').innerHTML=groups.length?groups.map(g=>{
+    const tot=g.t.missing.length?Object.entries(g.t.by).map(([c,v])=>money(v,c)).join(' + '):money(g.t.conv);
+    const ls=g.lines.slice().sort((a,b)=>sortBy==='price'?(b.unitMain||0)-(a.unitMain||0):b.s.ts-a.s.ts);
+    return `<details class="grp"><summary><div class="gh"><span>${esc(g.l)}<small>${g.n} article${g.n>1?'s':''} · ${g.lines.length} ligne${g.lines.length>1?'s':''}</small></span><span>${esc(tot)}</span></div>
+    <div class="track"><i style="width:${g.t.conv/max*100}%;background:${g.c}"></i></div></summary>
+    ${ls.map(L=>{const d=new Date(L.s.ts),p=payOf(L.s.pay);return `<div class="ln"><span class="w">${esc(d.toLocaleDateString('fr-FR',{day:'numeric',month:'short'}))} ${pad(d.getHours())}:${pad(d.getMinutes())}</span><span class="n">${esc(L.i.qty)} × ${esc(L.i.name)} <span class="note">${esc(money(L.i.price,L.s.cur))}</span> <span class="tag" style="background:${p.c}">${esc(p.l)}</span></span><b>${esc(money(L.v,L.s.cur))}</b></div>`}).join('')}</details>`}).join(''):'<p class="empty">Aucune vente sur cette période.</p>';
 }
 function renderProducts(){
   const cats=Object.entries(S.cats).sort((a,b)=>a[1].name.localeCompare(b[1].name));
